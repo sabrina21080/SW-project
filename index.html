@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Class Attendance Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#ffffff; --accent:#2563eb; --muted:#6b7280; --success:#10b981; --danger:#ef4444;
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{font-family:'Inter',system-ui,Segoe UI,Roboto,Arial; margin:0; background:var(--bg); color:#0f172a; -webkit-font-smoothing:antialiased}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;background:linear-gradient(90deg,#eff6ff00,#fff);border-bottom:1px solid rgba(15,23,42,0.04)}
+  .brand{display:flex;gap:12px;align-items:center}
+  .logo{width:46px;height:46px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700}
+  h1{font-size:1.05rem;margin:0}
+  .container{max-width:1100px;margin:26px auto;padding:0 16px}
+  .layout{display:grid;grid-template-columns:1fr 360px;gap:20px}
+  .card{background:var(--card);border-radius:var(--radius);padding:18px;box-shadow:0 8px 20px rgba(15,23,42,0.06)}
+  .muted{color:var(--muted);font-size:0.92rem}
+  .small{font-size:0.88rem}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px 8px;border-bottom:1px solid #eef2f7;text-align:left}
+  th{font-weight:600;color:var(--muted);font-size:0.88rem}
+  tr:hover td{background:#fbfdff}
+  input,select,button,textarea{font-family:inherit}
+  input[type="text"], input[type="date"], select, textarea{
+    width:100%; padding:8px 10px; border-radius:8px; border:1px solid #e6eef8; font-size:0.95rem;
+  }
+  .btn{display:inline-flex;gap:8px;align-items:center;padding:8px 12px;border-radius:10px;background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600}
+  .btn.ghost{background:#fff;color:var(--accent);border:1px solid #dbeafe}
+  .controls{display:flex;gap:8px;align-items:center}
+  .flex{display:flex;gap:8px;align-items:center}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .badge{display:inline-block;padding:6px 10px;border-radius:999px;font-size:0.85rem}
+  .present{background:#ecfdf5;color:var(--success);border:1px solid rgba(16,185,129,0.12)}
+  .absent{background:#fff5f5;color:var(--danger);border:1px solid rgba(239,68,68,0.08)}
+  @media (max-width:980px){
+    .layout{grid-template-columns:1fr; }
+    .controls{flex-wrap:wrap}
+    header{flex-direction:column;align-items:flex-start;gap:10px}
+  }
+  footer{margin-top:18px;text-align:center;color:var(--muted);font-size:0.9rem}
+  /* simple responsive table stacking for very small screens */
+  @media (max-width:420px){
+    th:nth-child(5), td:nth-child(5){display:none}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">CA</div>
+      <div>
+        <h1>Class Attendance Management</h1>
+        <div class="muted small">Simple, secure attendance for teachers</div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="exportCsv" class="btn">Export CSV</button>
+      <button id="clearAll" class="btn ghost">Clear All Data</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="layout">
+      <!-- LEFT: Main attendance -->
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div>
+            <strong style="font-size:1.02rem">Attendance Register</strong>
+            <div class="muted small">Choose date, mark attendance and save</div>
+          </div>
+          <div class="flex">
+            <label class="muted small" for="attDate">Date</label>
+            <input id="attDate" type="date" />
+          </div>
+        </div>
+
+        <div style="overflow:auto;max-height:420px;margin-bottom:12px">
+          <table id="studentsTable">
+            <thead>
+              <tr>
+                <th style="width:40px">#</th>
+                <th>Name</th>
+                <th style="width:120px">Student ID</th>
+                <th style="width:140px">Status</th>
+                <th style="width:160px">Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="actions" style="justify-content:space-between;align-items:center">
+          <div style="display:flex;gap:8px">
+            <button id="saveBtn" class="btn">Save</button>
+            <button id="loadSample" class="btn ghost">Load Sample</button>
+            <button id="markAllPresent" class="btn">Mark All Present</button>
+            <button id="markAllAbsent" class="btn ghost">Mark All Absent</button>
+          </div>
+          <div class="muted small">Saved dates: <strong id="savedCount">0</strong></div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid #eef2f7;margin:14px 0" />
+
+        <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+          <div style="flex:1;min-width:180px">
+            <strong>Attendance Report</strong>
+            <div class="muted small">See attendance % for all students</div>
+          </div>
+          <div style="min-width:220px">
+            <button id="showReport" class="btn ghost" style="width:100%;">Show % Report</button>
+          </div>
+        </div>
+
+        <div id="reportArea" style="margin-top:12px;display:none">
+          <div class="muted small" style="margin-bottom:8px">Attendance percentage (all saved dates)</div>
+          <div id="reportList"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Tools -->
+      <aside class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div><strong>Tools</strong><div class="muted small">Manage students & search</div></div>
+        </div>
+
+        <div style="margin-bottom:12px">
+          <label class="muted small">Add Student</label>
+          <form id="addForm" style="margin-top:8px;display:grid;gap:8px">
+            <input id="stuName" type="text" placeholder="Student name" required />
+            <input id="stuId" type="text" placeholder="Student ID (e.g. S001)" required />
+            <div style="display:flex;gap:8px">
+              <button class="btn" type="submit">Add</button>
+              <button id="randomBtn" class="btn ghost" type="button">Add Sample</button>
+            </div>
+          </form>
+        </div>
+
+        <div style="margin-bottom:12px">
+          <label class="muted small">Search</label>
+          <input id="search" type="text" placeholder="Search by name or ID" />
+        </div>
+
+        <div style="margin-bottom:12px">
+          <label class="muted small">Legend</label>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <div class="badge present">Present</div>
+            <div class="badge absent">Absent</div>
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid #eef2f7;margin:12px 0" />
+
+        <div>
+          <label class="muted small">Quick actions</label>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button id="exportAll" class="btn ghost">Export All Dates (ZIP CSV)</button>
+            <button id="restoreDefault" class="btn" title="Restore with 4 sample students">Reset Sample</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div style="margin-top:18px" class="card">
+      <strong>How it works</strong>
+      <p class="muted" style="margin-top:6px">Add students on the right. Choose date and mark each student Present / Absent. Click <strong>Save</strong> to store that date’s attendance in your browser. Use <strong>Export CSV</strong> to download records. This is a prototype—if you want server persistence I can show how to connect it to Node + MongoDB.</p>
+    </div>
+
+    <footer>Prototype • Stored in your browser (localStorage). For production use a backend & authentication.</footer>
+  </main>
+
+<script>
+/*
+  Class Attendance Management — Single-file app
+  Features:
+   - students[] in memory
+   - attendance saved to localStorage as { date: [ { name,id,status,note } ] }
+   - export CSV for selected date
+   - report: compute percentage across saved dates
+*/
+
+// Sample students for quick start
+const SAMPLE = [
+  { name: 'sabrina', id: '21001' },
+  { name: 'akter', id: '21002' },
+  { name: 'zannat', id: '21003' },
+  { name: 'mim', id: '21004' }
+];
+
+const $ = id => document.getElementById(id);
+let students = []; // current students list (name,id)
+const LS_KEY_STUDENTS = 'ca_students_v1';
+const LS_KEY_ATT = 'ca_attendance_v1';
+
+// Utilities
+function todayISO() {
+  return new Date().toISOString().slice(0,10);
+}
+function loadStudents() {
+  const raw = localStorage.getItem(LS_KEY_STUDENTS);
+  students = raw ? JSON.parse(raw) : [];
+}
+function saveStudents() {
+  localStorage.setItem(LS_KEY_STUDENTS, JSON.stringify(students));
+}
+function loadAttendanceAll() {
+  const raw = localStorage.getItem(LS_KEY_ATT);
+  return raw ? JSON.parse(raw) : {};
+}
+function saveAttendanceAll(obj) {
+  localStorage.setItem(LS_KEY_ATT, JSON.stringify(obj));
+}
+function updateSavedCount() {
+  const all = loadAttendanceAll();
+  $('savedCount').innerText = Object.keys(all).length;
+}
+function setDefaultIfEmpty() {
+  loadStudents();
+  if(students.length === 0) {
+    students = SAMPLE.map(s => ({...s}));
+    saveStudents();
+  }
+}
+// Render table for selected date
+function renderTable(filter='') {
+  const tbody = document.querySelector('#studentsTable tbody');
+  tbody.innerHTML = '';
+  const date = $('attDate').value || todayISO();
+  const all = loadAttendanceAll();
+  const rows = all[date] ? all[date] : students.map(s => ({ name: s.name, id: s.id, status: 'present', note: '' }));
+  const q = filter.trim().toLowerCase();
+  rows.forEach((r, idx) => {
+    if(q && !(r.name.toLowerCase().includes(q) || String(r.id).toLowerCase().includes(q))) return;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${idx+1}</td>
+      <td>${escapeHtml(r.name)}</td>
+      <td>${escapeHtml(r.id)}</td>
+      <td>
+        <select data-idx="${idx}">
+          <option value="present" ${r.status === 'present' ? 'selected' : ''}>Present</option>
+          <option value="absent" ${r.status === 'absent' ? 'selected' : ''}>Absent</option>
+        </select>
+      </td>
+      <td><input data-note-idx="${idx}" type="text" value="${escapeAttr(r.note||'')}" placeholder="optional note" /></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+// Safe helpers
+function escapeHtml(s){ return String(s||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+function escapeAttr(s){ return String(s||'').replaceAll('"','&quot;').replaceAll("'",'&#39;'); }
+
+// Save attendance for date
+function saveCurrentDate() {
+  const date = $('attDate').value || todayISO();
+  // construct rows from table selects/inputs; fall back to students list
+  const tbody = document.querySelector('#studentsTable tbody');
+  const selectEls = tbody.querySelectorAll('[data-idx]');
+  const noteEls = tbody.querySelectorAll('[data-note-idx]');
+  // If table empty (no students), use students array
+  let newRows = [];
+  if(selectEls.length === 0) {
+    // generate default present entries
+    newRows = students.map(s => ({ name: s.name, id: s.id, status: 'present', note: '' }));
+  } else {
+    // map by visible order
+    selectEls.forEach((sel, i) => {
+      const idx = Number(sel.dataset.idx);
+      const note = tbody.querySelector(`[data-note-idx="${idx}"]`);
+      // Some students may be filtered; ensure we extract row values directly
+      const tr = sel.closest('tr');
+      const name = tr.children[1].innerText;
+      const id = tr.children[2].innerText;
+      newRows.push({ name, id, status: sel.value, note: note ? note.value : '' });
+    });
+  }
+  const all = loadAttendanceAll();
+  all[date] = newRows;
+  saveAttendanceAll(all);
+  updateSavedCount();
+  alert('Saved attendance for ' + date);
+}
+
+// Export CSV for selected date
+function exportCsvFor(date) {
+  const all = loadAttendanceAll();
+  const rows = all[date];
+  if(!rows || rows.length === 0) { alert('No records for ' + date); return; }
+  const header = ['No','Name','StudentID','Status','Note'];
+  const csv = [header.join(',')].concat(rows.map((r,i)=>[
+    i+1,
+    `"${String(r.name).replace(/"/g,'""')}"`,
+    `"${String(r.id).replace(/"/g,'""')}"`,
+    r.status,
+    `"${String(r.note||'').replace(/"/g,'""')}"`
+  ].join(','))).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `attendance-${date}.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Export ALL dates as individual CSV files and zip them (browser-side)
+// We'll create a multiple-download fallback (one-by-one) to avoid needing zip library
+function exportAllDates() {
+  const all = loadAttendanceAll();
+  const keys = Object.keys(all).sort();
+  if(keys.length === 0) { alert('No saved dates'); return; }
+  if(confirm(`Export ${keys.length} CSV file(s)? Files will download one by one.`)) {
+    keys.forEach((d, i) => {
+      // small delay to allow multiple downloads
+      setTimeout(()=> exportCsvFor(d), i * 600);
+    });
+  }
+}
+
+// Compute attendance % across all saved dates
+function computeReport() {
+  const all = loadAttendanceAll();
+  const dates = Object.keys(all);
+  const map = {}; // key by student id
+  dates.forEach(date => {
+    const rows = all[date];
+    rows.forEach(r => {
+      const key = r.id || r.name;
+      if(!map[key]) map[key] = { name: r.name, id: r.id, present:0, total:0 };
+      if(r.status === 'present') map[key].present++;
+      map[key].total++;
+    });
+  });
+  const arr = Object.values(map).map(s => {
+    const pct = s.total ? Math.round((s.present / s.total) * 100) : 0;
+    return { ...s, percent: pct };
+  }).sort((a,b)=> b.percent - a.percent);
+  return arr;
+}
+
+// UI Events wiring
+document.addEventListener('DOMContentLoaded', () => {
+  // default date = today
+  $('attDate').value = todayISO();
+  // load students and attendance
+  loadStudents();
+  setDefaultIfEmpty();
+  saveStudents();
+  renderTable();
+  updateSavedCount();
+
+  // Add student form
+  $('addForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('stuName').value.trim();
+    const id = $('stuId').value.trim();
+    if(!name || !id) { alert('Please fill name and ID'); return; }
+    students.push({ name, id });
+    saveStudents();
+    $('stuName').value=''; $('stuId').value='';
+    renderTable($('search').value || '');
+  });
+
+  // random/sample add
+  $('randomBtn').addEventListener('click', () => {
+    const sample = SAMPLE[Math.floor(Math.random()*SAMPLE.length)];
+    students.push({...sample});
+    saveStudents();
+    renderTable();
+  });
+
+  // search
+  $('search').addEventListener('input', e => {
+    renderTable(e.target.value || '');
+  });
+
+  // save
+  $('saveBtn').addEventListener('click', saveCurrentDate);
+
+  // load sample
+  $('loadSample').addEventListener('click', () => {
+    if(confirm('Replace students with sample list?')) {
+      students = SAMPLE.map(s => ({ ...s }));
+      saveStudents();
+      renderTable();
+    }
+  });
+
+  // mark all present / absent
+  $('markAllPresent').addEventListener('click', () => {
+    // mark in table if existing rows
+    const tbody = document.querySelector('#studentsTable tbody');
+    const selects = tbody.querySelectorAll('select[data-idx]');
+    if(selects.length) selects.forEach(s => s.value = 'present');
+    else {
+      // set default and save
+      const date = $('attDate').value || todayISO();
+      const rows = students.map(s => ({ name: s.name, id: s.id, status: 'present', note: '' }));
+      const all = loadAttendanceAll(); all[date] = rows; saveAttendanceAll(all);
+    }
+    alert('All marked present (table only). Click Save to persist.');
+  });
+
+  $('markAllAbsent').addEventListener('click', () => {
+    const tbody = document.querySelector('#studentsTable tbody');
+    const selects = tbody.querySelectorAll('select[data-idx]');
+    if(selects.length) selects.forEach(s => s.value = 'absent');
+    else {
+      const date = $('attDate').value || todayISO();
+      const rows = students.map(s => ({ name: s.name, id: s.id, status: 'absent', note: '' }));
+      const all = loadAttendanceAll(); all[date] = rows; saveAttendanceAll(all);
+    }
+    alert('All marked absent (table only). Click Save to persist.');
+  });
+
+  // date change: load specific date if exists
+  $('attDate').addEventListener('change', e => {
+    const date = e.target.value || todayISO();
+    const all = loadAttendanceAll();
+    if(all[date]) {
+      // explicit load from saved
+      renderTable($('search').value || '');
+    } else {
+      // no saved record; default to current students (present)
+      renderTable($('search').value || '');
+    }
+  });
+
+  // saveCount update on storage change (if multiple tabs)
+  window.addEventListener('storage', () => {
+    updateSavedCount();
+    loadStudents();
+    renderTable();
+  });
+
+  // export CSV for selected date
+  $('exportCsv').addEventListener('click', () => {
+    const date = $('attDate').value || todayISO();
+    exportCsvFor(date);
+  });
+
+  // export all
+  $('exportAll').addEventListener('click', () => {
+    exportAllDates();
+  });
+
+  // clear all data
+  $('clearAll').addEventListener('click', () => {
+    if(confirm('Clear all saved attendance and students? This cannot be undone.')) {
+      localStorage.removeItem(LS_KEY_ATT);
+      localStorage.removeItem(LS_KEY_STUDENTS);
+      students = [];
+      setDefaultIfEmpty();
+      saveStudents();
+      renderTable();
+      updateSavedCount();
+      alert('All cleared and sample restored.');
+    }
+  });
+
+  // restore default (sample)
+  $('restoreDefault').addEventListener('click', () => {
+    if(confirm('Restore sample students (this will overwrite your current student list).')) {
+      students = SAMPLE.map(s => ({...s}));
+      saveStudents();
+      renderTable();
+    }
+  });
+
+  // show report
+  $('showReport').addEventListener('click', () => {
+    const report = computeReport();
+    const area = $('reportArea');
+    const list = $('reportList');
+    if(report.length === 0) {
+      list.innerHTML = '<div class="muted small">No saved attendance to compute report.</div>';
+    } else {
+      const rows = report.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #eef2f7">
+        <div style="min-width:140px"><strong>${escapeHtml(r.name)}</strong><div class="muted small">${escapeHtml(r.id)}</div></div>
+        <div style="text-align:right"><div style="font-weight:700">${r.percent}%</div><div class="muted small">${r.present}/${r.total} present</div></div>
+      </div>`).join('');
+      list.innerHTML = rows;
+    }
+    area.style.display = 'block';
+    area.scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // delegate change events for dynamic selects and notes: update in-memory preview (not saved until Save)
+  document.querySelector('#studentsTable tbody').addEventListener('change', (e) => {
+    // nothing here; we read selects when Save is clicked
+  });
+
+}); // DOMContentLoaded
+</script>
+</body>
+</html>
+
